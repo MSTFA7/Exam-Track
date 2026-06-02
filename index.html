@@ -5,6 +5,25 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ExamTrack</title>
+    <!-- GitHub Pages project URLs omit a trailing slash; relative assets must resolve to /Repo/ not site root -->
+    <script>
+        (function () {
+            var path = location.pathname;
+            var basePath = '/';
+            if (location.hostname.endsWith('github.io')) {
+                var repo = path.split('/').filter(Boolean)[0];
+                if (repo) basePath = '/' + repo + '/';
+            } else {
+                var slash = path.lastIndexOf('/');
+                if (slash > 0) basePath = path.slice(0, slash + 1);
+            }
+            var base = document.createElement('base');
+            base.href = location.origin + basePath;
+            document.head.appendChild(base);
+        })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,500&display=swap"
         rel="stylesheet">
