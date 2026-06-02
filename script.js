@@ -415,7 +415,7 @@ function renderCard(exam) {
       ${exam.notes ? `
       <div class="meta-item" style="grid-column:1/-1">
         <span class="meta-key">Notes</span>
-        <span class="meta-val" style="font-family:'DM Sans',sans-serif;color:var(--text2);font-size:0.8rem;line-height:1.5">${exam.notes}</span>
+        <span class="meta-val" style="font-family:'Inter',sans-serif;color:var(--text2);font-size:0.8rem;line-height:1.5">${exam.notes}</span>
       </div>` : ''}
     </div>
 

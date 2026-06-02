@@ -33,6 +33,69 @@
     --radius-sm: 8px;
 }
 
+/* ── Animated texture (theme: warm gold on dark) ── */
+@keyframes mesh-drift {
+    0%, 100% {
+        transform: scale(1) translate(0, 0);
+        opacity: 1;
+    }
+    33% {
+        transform: scale(1.04) translate(1.5%, -1%);
+        opacity: 0.85;
+    }
+    66% {
+        transform: scale(1.02) translate(-1%, 1.5%);
+        opacity: 0.95;
+    }
+}
+
+@keyframes grain-shift {
+    0% { transform: translate(0, 0); }
+    10% { transform: translate(-2%, 3%); }
+    30% { transform: translate(3%, -1%); }
+    50% { transform: translate(-1%, -3%); }
+    70% { transform: translate(2%, 2%); }
+    100% { transform: translate(0, 0); }
+}
+
+@keyframes border-flow {
+    0% { background-position: 0% 50%; }
+    100% { background-position: 200% 50%; }
+}
+
+@keyframes card-glow {
+    0%, 100% { opacity: 0.35; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(1.08); }
+}
+
+@keyframes stat-texture {
+    0% { background-position: 0 0, 0% 50%; }
+    100% { background-position: 18px 18px, 200% 50%; }
+}
+
+@keyframes btn-bg-shift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+
+@keyframes countdown-pulse {
+    0%, 100% { opacity: 0.25; }
+    50% { opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body::before,
+    body::after,
+    header::after,
+    .stat-card::before,
+    .exam-card::before,
+    .countdown-block::before,
+    .btn-primary,
+    .modal::before {
+        animation: none !important;
+    }
+}
+
 html {
     scroll-behavior: smooth;
 }
@@ -40,14 +103,14 @@ html {
 body {
     background: var(--bg);
     color: var(--text);
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Inter', sans-serif;
     min-height: 100vh;
     overflow-x: hidden;
 }
 /* body {
   background: var(--bg);
   color: var(--text);
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 18px;
   min-height: 100vh;
   overflow-x: hidden;
@@ -57,9 +120,27 @@ body::before {
     content: '';
     position: fixed;
     inset: 0;
-
     pointer-events: none;
     z-index: 0;
+    background:
+        radial-gradient(ellipse 90% 55% at 15% -5%, rgba(232, 213, 163, 0.09) 0%, transparent 58%),
+        radial-gradient(ellipse 70% 45% at 92% 12%, rgba(196, 169, 110, 0.06) 0%, transparent 52%),
+        radial-gradient(ellipse 55% 50% at 55% 105%, rgba(128, 180, 232, 0.04) 0%, transparent 48%);
+    animation: mesh-drift 22s ease-in-out infinite;
+}
+
+body::after {
+    content: '';
+    position: fixed;
+    inset: -50%;
+    width: 200%;
+    height: 200%;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.04;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 180px 180px;
+    animation: grain-shift 10s steps(8) infinite;
 }
 
 .app {
@@ -79,12 +160,33 @@ header {
     gap: 20px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 40px;
+    position: relative;
+}
+
+header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        var(--accent2) 25%,
+        var(--accent) 50%,
+        var(--accent2) 75%,
+        transparent 100%
+    );
+    background-size: 200% 100%;
+    opacity: 0.55;
+    animation: border-flow 5s linear infinite;
 }
 
 .header-left h1 {
-    font-family: 'DM Serif Display', serif;
+    font-family: 'Montserrat', sans-serif;
     font-size: clamp(2rem, 5vw, 3rem);
-    font-weight: 400;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1;
     color: var(--text);
@@ -123,6 +225,26 @@ header {
     border-radius: var(--radius);
     padding: 16px 20px;
     transition: border-color 0.2s;
+    position: relative;
+    overflow: hidden;
+}
+
+.stat-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 1px 1px, rgba(232, 213, 163, 0.07) 1px, transparent 0),
+        linear-gradient(105deg, transparent 42%, rgba(232, 213, 163, 0.05) 50%, transparent 58%);
+    background-size: 18px 18px, 220% 100%;
+    background-position: 0 0, 0% 50%;
+    animation: stat-texture 20s linear infinite;
+    pointer-events: none;
+}
+
+.stat-card > * {
+    position: relative;
+    z-index: 1;
 }
 
 .stat-card:hover {
@@ -139,7 +261,7 @@ header {
 }
 
 .stat-value {
-    font-family: 'DM Mono', monospace;
+    font-family: 'Inter', monospace;
     font-size: 1.6rem;
     font-weight: 500;
     color: var(--text);
@@ -181,7 +303,7 @@ header {
     border: none;
     background: transparent;
     color: var(--text2);
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Inter', sans-serif;
     font-size: 0.82rem;
     font-weight: 500;
     cursor: pointer;
@@ -204,7 +326,7 @@ header {
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     color: var(--text2);
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Inter', sans-serif;
     font-size: 0.82rem;
     cursor: pointer;
     outline: none;
@@ -234,6 +356,33 @@ header {
     transition: all 0.2s;
     animation: cardIn 0.3s ease both;
     overflow: hidden;
+    isolation: isolate;
+}
+
+.exam-card::before {
+    content: '';
+    position: absolute;
+    top: -35%;
+    right: -25%;
+    width: 70%;
+    height: 70%;
+    background: radial-gradient(circle, var(--accent-dim2) 0%, transparent 68%);
+    pointer-events: none;
+    z-index: 0;
+    animation: card-glow 9s ease-in-out infinite;
+}
+
+.exam-card.urgent::before {
+    background: radial-gradient(circle, rgba(232, 128, 128, 0.12) 0%, transparent 68%);
+}
+
+.exam-card.soon::before {
+    background: radial-gradient(circle, rgba(232, 180, 128, 0.1) 0%, transparent 68%);
+}
+
+.exam-card > * {
+    position: relative;
+    z-index: 1;
 }
 
 @keyframes cardIn {
@@ -262,6 +411,7 @@ header {
     content: '';
     position: absolute;
     inset: 0;
+    z-index: 2;
     background: repeating-linear-gradient(-45deg,
             transparent,
             transparent 20px,
@@ -335,9 +485,9 @@ header {
 }
 
 .exam-name {
-    font-family: 'DM Serif Display', serif;
+    font-family: 'Montserrat', sans-serif;
     font-size: 1.25rem;
-    font-weight: 400;
+    font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--text);
     margin-bottom: 4px;
@@ -357,6 +507,24 @@ header {
     border-radius: var(--radius-sm);
     padding: 14px 16px;
     margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+}
+
+.countdown-block::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        repeating-linear-gradient(
+            -12deg,
+            transparent,
+            transparent 14px,
+            rgba(232, 213, 163, 0.025) 14px,
+            rgba(232, 213, 163, 0.025) 15px
+        );
+    animation: countdown-pulse 4s ease-in-out infinite;
+    pointer-events: none;
 }
 
 .countdown-label {
@@ -379,7 +547,7 @@ header {
 }
 
 .countdown-num {
-    font-family: 'DM Mono', monospace;
+    font-family: 'Inter', monospace;
     font-size: 1.6rem;
     font-weight: 500;
     line-height: 1;
@@ -396,14 +564,14 @@ header {
 }
 
 .countdown-sep {
-    font-family: 'DM Mono', monospace;
+    font-family: 'Inter', monospace;
     font-size: 1.2rem;
     color: var(--text3);
     margin-top: -4px;
 }
 
 .completed-badge {
-    font-family: 'DM Mono', monospace;
+    font-family: 'Inter', monospace;
     font-size: 0.8rem;
     color: var(--green);
     letter-spacing: 0.05em;
@@ -432,7 +600,7 @@ header {
 .meta-val {
     font-size: 0.82rem;
     color: var(--text2);
-    font-family: 'DM Mono', monospace;
+    font-family: 'Inter', monospace;
 }
 
 /* Progress bar */
@@ -467,7 +635,7 @@ header {
     gap: 7px;
     padding: 9px 18px;
     border-radius: var(--radius-sm);
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Inter', sans-serif;
     font-size: 0.85rem;
     font-weight: 500;
     cursor: pointer;
@@ -477,14 +645,22 @@ header {
 }
 
 .btn-primary {
-    background: var(--accent);
+    background: linear-gradient(
+        110deg,
+        var(--accent) 0%,
+        #f2e4bc 42%,
+        var(--accent2) 78%,
+        var(--accent) 100%
+    );
+    background-size: 220% 100%;
     color: #0d0d0f;
+    animation: btn-bg-shift 6s ease-in-out infinite;
 }
 
 .btn-primary:hover {
-    background: #f0e0b0;
     transform: translateY(-1px);
     box-shadow: 0 4px 16px rgba(232, 213, 163, 0.25);
+    filter: brightness(1.05);
 }
 
 .btn-ghost {
@@ -531,6 +707,28 @@ header {
     transition: transform 0.2s;
     max-height: 90vh;
     overflow-y: auto;
+    position: relative;
+}
+
+.modal::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    border-radius: 16px 16px 0 0;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--accent2),
+        var(--accent),
+        var(--accent2),
+        transparent
+    );
+    background-size: 200% 100%;
+    animation: border-flow 4s linear infinite;
+    pointer-events: none;
 }
 
 .modal-overlay.open .modal {
@@ -545,9 +743,9 @@ header {
 }
 
 .modal-title {
-    font-family: 'DM Serif Display', serif;
+    font-family: 'Montserrat', sans-serif;
     font-size: 1.5rem;
-    font-weight: 400;
+    font-weight: 600;
     letter-spacing: -0.01em;
 }
 
@@ -603,7 +801,7 @@ textarea {
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     color: var(--text);
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'Inter', sans-serif;
     font-size: 0.9rem;
     outline: none;
     transition: border-color 0.15s;
@@ -673,9 +871,9 @@ textarea {
 }
 
 .empty-state h3 {
-    font-family: 'DM Serif Display', serif;
+    font-family: 'Montserrat', sans-serif;
     font-size: 1.3rem;
-    font-weight: 400;
+    font-weight: 600;
     color: var(--text2);
     margin-bottom: 8px;
 }
@@ -773,7 +971,7 @@ textarea {
   border: none;
   background: transparent;
   color: var(--text2);
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'Inter', sans-serif;
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
@@ -806,9 +1004,9 @@ textarea {
 }
 
 .calendar-nav-title {
-  font-family: 'DM Serif Display', serif;
+  font-family: 'Montserrat', sans-serif;
   font-size: 1.4rem;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -879,7 +1077,7 @@ textarea {
 .cal-day.today { background: var(--accent-dim); }
 
 .cal-day-num {
-  font-family: 'DM Mono', monospace;
+  font-family: 'Inter', monospace;
   font-size: 0.78rem;
   color: var(--text3);
   margin-bottom: 6px;
@@ -922,7 +1120,7 @@ textarea {
 
 .cal-exam-countdown {
   font-size: 0.6rem;
-  font-family: 'DM Mono', monospace;
+  font-family: 'Inter', monospace;
   color: rgba(0,0,0,0.5);
   line-height: 1.2;
   margin-top: 1px;
