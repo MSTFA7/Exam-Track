@@ -5,6 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ExamTrack</title>
+    <script>
+        (function () {
+            var theme = localStorage.getItem('examtrack_theme') || 'gold';
+            if (['gold', 'slate', 'flat', 'arcade', 'win98'].indexOf(theme) === -1) theme = 'gold';
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
     <!-- GitHub Pages project URLs omit a trailing slash; relative assets must resolve to /Repo/ not site root -->
     <script>
         (function () {
@@ -39,6 +46,12 @@
                 <h1>Exam<span>Track</span></h1>
             </div>
             <div class="header-right">
+                <button type="button" class="theme-toggle" id="theme-toggle" title="Switch theme" aria-label="Switch theme">
+                    <svg class="theme-toggle-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+                    </svg>
+                </button>
                 <input type="file" id="import-input" accept=".json" style="display:none" onchange="importData(event)" />
                 <button class="btn btn-ghost" onclick="document.getElementById('import-input').click()">↓
                     Import</button>
@@ -66,35 +79,51 @@
             </div>
         </div>
 
-        <div class="controls">
-            <div class="filter-tabs">
+        <div class="controls-bar">
+            <div class="controls-filters">
                 <button class="filter-tab active" data-filter="all">All</button>
                 <button class="filter-tab" data-filter="upcoming">Upcoming</button>
                 <button class="filter-tab" data-filter="urgent">Urgent</button>
                 <button class="filter-tab" data-filter="completed">Completed</button>
             </div>
-            <select class="sort-select" id="sort-select" onchange="renderExams()">
-                <option value="date-asc">Sort: Date ↑</option>
-                <option value="date-desc">Sort: Date ↓</option>
-                <option value="name">Sort: Name</option>
-                <option value="priority">Sort: Priority</option>
-            </select>
-            <div class="view-toggle">
-                <button class="view-btn active" data-view="grid" onclick="switchView('grid', this)">⊞ Grid</button>
-                <button class="view-btn" data-view="calendar" onclick="switchView('calendar', this)">⊟ Calendar</button>
+            <span class="controls-sep" aria-hidden="true"></span>
+            <div class="controls-sort">
+                <label class="visually-hidden" for="sort-select">Sort by</label>
+                <select class="sort-select" id="sort-select" onchange="renderExams()">
+                    <option value="date-asc">Date ↑</option>
+                    <option value="date-desc">Date ↓</option>
+                    <option value="name">Name</option>
+                    <option value="priority">Priority</option>
+                </select>
+            </div>
+            <span class="controls-sep" aria-hidden="true"></span>
+            <div class="controls-view">
+                <button class="view-btn active" data-view="grid" onclick="switchView('grid', this)" title="Grid view" aria-label="Grid view">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <rect x="1" y="1" width="6" height="6" rx="1.5"/>
+                        <rect x="9" y="1" width="6" height="6" rx="1.5"/>
+                        <rect x="1" y="9" width="6" height="6" rx="1.5"/>
+                        <rect x="9" y="9" width="6" height="6" rx="1.5"/>
+                    </svg>
+                </button>
+                <button class="view-btn" data-view="calendar" onclick="switchView('calendar', this)" title="Calendar view" aria-label="Calendar view">
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <rect x="1.5" y="2.5" width="13" height="12" rx="1.5"/>
+                        <path d="M1.5 6.5h13M5 1.5v2M11 1.5v2"/>
+                    </svg>
+                </button>
             </div>
         </div>
 
         <div class="exams-grid" id="exams-grid"></div>
         <div class="calendar-layout">
             <div id="calendar-wrapper" class="calendar-wrapper"></div>
+            <aside class="calendar-sidebar" id="calendar-sidebar" aria-label="Calendar display options">
+                <div class="sidebar-title">Card Fields</div>
+                <p class="sidebar-desc">Subject and Exam Name are always shown.</p>
+                <div class="sidebar-fields" id="sidebar-fields"></div>
+            </aside>
         </div>
-    </div>
-    </div>
-    <div class="calendar-sidebar" id="calendar-sidebar">
-        <div class="sidebar-title">Card Fields</div>
-        <p class="sidebar-desc">Subject and Exam Name are always shown.</p>
-        <div class="sidebar-fields" id="sidebar-fields"></div>
     </div>
     <div class="modal-overlay" id="modal-overlay" onclick="handleOverlayClick(event)">
         <div class="modal">

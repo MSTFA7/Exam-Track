@@ -11,7 +11,9 @@ const COLORS = [
 
 let exams = JSON.parse(localStorage.getItem('examvault_exams') || '[]');
 let editingId = null;
-let activeFilter = 'all';
+const FILTER_IDS = ['all', 'upcoming', 'urgent', 'completed'];
+let activeFilter = localStorage.getItem('examtrack_filter') || 'all';
+if (!FILTER_IDS.includes(activeFilter)) activeFilter = 'all';
 let selectedColor = COLORS[0].value;
 let currentView = 'grid';
 let calendarDate = new Date();
@@ -72,8 +74,7 @@ function switchView(view, btn) {
 function toggleCalendarFullscreen() {
     calendarFullscreen = !calendarFullscreen;
     const btn = document.getElementById('fs-btn');
-    const sidebar = document.getElementById('calendar-sidebar');
-    const controls = document.querySelector('.controls');
+    const controls = document.querySelector('.controls-bar');
     const statsBar = document.querySelector('.stats-bar');
     const header = document.querySelector('header');
     const app = document.querySelector('.app');
@@ -84,10 +85,9 @@ function toggleCalendarFullscreen() {
         header.style.display = 'none';
         statsBar.style.display = 'none';
         controls.style.display = 'none';
-        sidebar.style.display = 'none';
-        app.style.padding = '16px 100px';
+        layout.classList.add('calendar-fullscreen');
+        app.style.padding = '16px 24px';
         app.style.maxWidth = '100%';
-        layout.style.margin = '0';
         btn.textContent = '✕';
         btn.title = 'Exit Fullscreen';
         calGrid.classList.add('fullscreen');
@@ -95,10 +95,9 @@ function toggleCalendarFullscreen() {
         header.style.display = '';
         statsBar.style.display = '';
         controls.style.display = '';
-        sidebar.style.display = '';
+        layout.classList.remove('calendar-fullscreen');
         app.style.padding = '';
         app.style.maxWidth = '';
-        layout.style.margin = '';
         btn.textContent = '⛶';
         btn.title = 'Fullscreen';
         calGrid.classList.remove('fullscreen');
@@ -518,14 +517,21 @@ function deleteExam(id) {
     showToast('Exam deleted.', 'var(--text2)');
 }
 
-document.querySelectorAll('.filter-tab').forEach(btn => {
-    btn.addEventListener('click', () => {
-        document.querySelectorAll('.filter-tab').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        activeFilter = btn.dataset.filter;
-        renderExams();
+function setActiveFilter(filter) {
+    activeFilter = FILTER_IDS.includes(filter) ? filter : 'all';
+    localStorage.setItem('examtrack_filter', activeFilter);
+    document.querySelectorAll('.filter-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.filter === activeFilter);
     });
-});
+    renderExams();
+}
+
+function initFilter() {
+    document.querySelectorAll('.filter-tab').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.filter === activeFilter);
+        btn.addEventListener('click', () => setActiveFilter(btn.dataset.filter));
+    });
+}
 
 function exportData() {
     const blob = new Blob([JSON.stringify(exams, null, 2)], { type: 'application/json' });
@@ -580,4 +586,61 @@ document.addEventListener('keydown', e => {
     }
     if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openModal(); }
 });
+
+const THEMES = [
+    { id: 'gold', label: 'Gold Glass' },
+    { id: 'slate', label: 'Slate Focus' },
+    { id: 'flat', label: 'Flat' },
+    { id: 'arcade', label: 'Arcade' },
+    { id: 'win98', label: 'Windows 98' },
+];
+
+function getNextTheme(currentId) {
+    const index = THEMES.findIndex(t => t.id === currentId);
+    const nextIndex = index === -1 ? 0 : (index + 1) % THEMES.length;
+    return THEMES[nextIndex];
+}
+
+function getPreviousTheme(currentId) {
+    const index = THEMES.findIndex(t => t.id === currentId);
+    const prevIndex = index === -1 ? 0 : (index - 1 + THEMES.length) % THEMES.length;
+    return THEMES[prevIndex];
+}
+
+function updateThemeToggleHint(toggle, currentId) {
+    const next = getNextTheme(currentId);
+    const prev = getPreviousTheme(currentId);
+    const hint = `Left-click: ${next.label} · Right-click: ${prev.label}`;
+    toggle.title = hint;
+    toggle.setAttribute('aria-label', hint);
+}
+
+function initTheme() {
+    const saved = localStorage.getItem('examtrack_theme') || 'gold';
+    applyTheme(saved, false);
+    const toggle = document.getElementById('theme-toggle');
+    if (!toggle) return;
+
+    toggle.addEventListener('click', () => {
+        const current = document.documentElement.getAttribute('data-theme') || 'gold';
+        applyTheme(getNextTheme(current).id);
+    });
+
+    toggle.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        const current = document.documentElement.getAttribute('data-theme') || 'gold';
+        applyTheme(getPreviousTheme(current).id);
+    });
+}
+
+function applyTheme(theme, save = true) {
+    const valid = THEMES.some(t => t.id === theme) ? theme : 'gold';
+    document.documentElement.setAttribute('data-theme', valid);
+    const toggle = document.getElementById('theme-toggle');
+    if (toggle) updateThemeToggleHint(toggle, valid);
+    if (save) localStorage.setItem('examtrack_theme', valid);
+}
+
+initTheme();
+initFilter();
 renderExams();
