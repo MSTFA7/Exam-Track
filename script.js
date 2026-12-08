@@ -9,7 +9,26 @@ const COLORS = [
     { name: 'Teal', value: '#80e8d5' },
 ];
 
-let exams = JSON.parse(localStorage.getItem('examvault_exams') || '[]');
+function readJSON(key, fallback) {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+    } catch {
+        return fallback;
+    }
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+const storedExams = readJSON('examvault_exams', []);
+let exams = Array.isArray(storedExams) ? storedExams : [];
 let editingId = null;
 const FILTER_IDS = ['all', 'upcoming', 'urgent', 'completed'];
 let activeFilter = localStorage.getItem('examtrack_filter') || 'all';
@@ -24,7 +43,11 @@ const CALENDAR_FIELDS = [
     { key: 'duration', label: 'Duration' },
     { key: 'priority', label: 'Priority' },
 ];
-let calendarFieldPrefs = JSON.parse(localStorage.getItem('examvault_cal_fields') || '{"countdown":true,"time":false,"location":false,"duration":false,"priority":false}');
+const defaultCalFields = { countdown: true, time: false, location: false, duration: false, priority: false };
+const storedCalFields = readJSON('examvault_cal_fields', defaultCalFields);
+let calendarFieldPrefs = (storedCalFields && typeof storedCalFields === 'object' && !Array.isArray(storedCalFields))
+    ? { ...defaultCalFields, ...storedCalFields }
+    : defaultCalFields;
 let calendarFullscreen = false;
 
 function initColorGrid() {
@@ -135,15 +158,19 @@ function renderCalendar() {
             const cd = getCountdown(exam.date, exam.time);
             const color = exam.color || COLORS[0].value;
             const countdownText = isCompleted(exam) ? 'Done' : cd ? `${cd.days}d ${cd.hours}h` : 'Done';
+            const safeSubject = escapeHtml(exam.subject);
+            const safeName = escapeHtml(exam.name);
+            const safeLocation = escapeHtml(exam.location);
+            const safePriority = escapeHtml(exam.priority || 'normal');
             return `
-  <div class="cal-exam-pill" style="background:${color}" onclick="editExam('${exam.id}')" title="${exam.subject} — ${exam.name}">
-  <div class="cal-exam-subject">${exam.subject}</div>
-  <div class="cal-exam-name">${exam.name}</div>
+  <div class="cal-exam-pill" style="background:${color}" onclick="editExam('${exam.id}')" title="${safeSubject} — ${safeName}">
+  <div class="cal-exam-subject">${safeSubject}</div>
+  <div class="cal-exam-name">${safeName}</div>
     ${calendarFieldPrefs.countdown ? `<div class="cal-exam-countdown">${countdownText}</div>` : ''}
     ${calendarFieldPrefs.time ? `<div class="cal-exam-countdown">${formatTime(exam.time)}</div>` : ''}
-    ${calendarFieldPrefs.location && exam.location ? `<div class="cal-exam-countdown">📍 ${exam.location}</div>` : ''}
+    ${calendarFieldPrefs.location && exam.location ? `<div class="cal-exam-countdown">📍 ${safeLocation}</div>` : ''}
     ${calendarFieldPrefs.duration && exam.duration ? `<div class="cal-exam-countdown">⏱ ${formatDuration(exam.duration)}</div>` : ''}
-    ${calendarFieldPrefs.priority ? `<div class="cal-exam-countdown" style="color:rgba(0,0,0,0.6)">${exam.priority}</div>` : ''}
+    ${calendarFieldPrefs.priority ? `<div class="cal-exam-countdown" style="color:rgba(0,0,0,0.6)">${safePriority}</div>` : ''}
   </div>`;
         }).join('');
 
@@ -265,36 +292,62 @@ function getPriorityColor(priority) {
     return 'var(--text3)';
 }
 
+function refreshView() {
+    renderExams();
+    if (currentView === 'calendar') {
+        renderCalendar();
+    }
+}
+
+function getExamStartTime(exam) {
+    return new Date(`${exam.date}T${exam.time || '00:00'}`).getTime();
+}
+
 function renderExams() {
     const grid = document.getElementById('exams-grid');
     const sort = document.getElementById('sort-select').value;
+    const nowMs = Date.now();
+    const weekMs = nowMs + 7 * 24 * 60 * 60 * 1000;
 
-    let filtered = [...exams];
+    let upcomingCount = 0;
+    let weekCount = 0;
+    let doneCount = 0;
 
-    if (activeFilter === 'upcoming') filtered = filtered.filter(e => !isCompleted(e));
-    if (activeFilter === 'completed') filtered = filtered.filter(e => isCompleted(e));
-    if (activeFilter === 'urgent') filtered = filtered.filter(e => {
-        const cd = getCountdown(e.date, e.time);
-        return cd && cd.days < 7;
+    const enriched = exams.map(exam => {
+        const startMs = getExamStartTime(exam);
+        const endMs = new Date(`${exam.date}T${exam.time || '23:59'}`).getTime() + (exam.duration || 0) * 60000;
+        const completed = nowMs > endMs;
+        const diffMs = startMs - nowMs;
+        if (completed) {
+            doneCount++;
+        } else {
+            upcomingCount++;
+        }
+        if (startMs >= nowMs && startMs <= weekMs) {
+            weekCount++;
+        }
+        return { exam, startMs, diffMs, completed };
     });
 
-    if (sort === 'date-asc') filtered.sort((a, b) => new Date(`${a.date}T${a.time}`) - new Date(`${b.date}T${b.time}`));
-    if (sort === 'date-desc') filtered.sort((a, b) => new Date(`${b.date}T${b.time}`) - new Date(`${a.date}T${a.time}`));
-    if (sort === 'name') filtered.sort((a, b) => a.name.localeCompare(b.name));
-    if (sort === 'priority') {
-        const order = { critical: 0, high: 1, normal: 2 };
-        filtered.sort((a, b) => order[a.priority] - order[b.priority]);
+    document.getElementById('stat-total').textContent = exams.length;
+    document.getElementById('stat-upcoming').textContent = upcomingCount;
+    document.getElementById('stat-week').textContent = weekCount;
+    document.getElementById('stat-done').textContent = doneCount;
+
+    let filtered = enriched;
+    if (activeFilter === 'upcoming') filtered = enriched.filter(item => !item.completed);
+    else if (activeFilter === 'completed') filtered = enriched.filter(item => item.completed);
+    else if (activeFilter === 'urgent') {
+        filtered = enriched.filter(item => item.diffMs > 0 && Math.floor(item.diffMs / 86400000) < 7);
     }
 
-    const now = new Date();
-    const weekFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-    document.getElementById('stat-total').textContent = exams.length;
-    document.getElementById('stat-upcoming').textContent = exams.filter(e => !isCompleted(e)).length;
-    document.getElementById('stat-week').textContent = exams.filter(e => {
-        const d = new Date(`${e.date}T${e.time}`);
-        return d >= now && d <= weekFromNow;
-    }).length;
-    document.getElementById('stat-done').textContent = exams.filter(e => isCompleted(e)).length;
+    if (sort === 'date-asc') filtered.sort((a, b) => a.startMs - b.startMs);
+    else if (sort === 'date-desc') filtered.sort((a, b) => b.startMs - a.startMs);
+    else if (sort === 'name') filtered.sort((a, b) => a.exam.name.localeCompare(b.exam.name));
+    else if (sort === 'priority') {
+        const order = { critical: 0, high: 1, normal: 2 };
+        filtered.sort((a, b) => (order[a.exam.priority] ?? 2) - (order[b.exam.priority] ?? 2));
+    }
 
     if (filtered.length === 0) {
         grid.innerHTML = `
@@ -311,8 +364,9 @@ function renderExams() {
         return;
     }
 
-    grid.innerHTML = filtered.map(exam => renderCard(exam)).join('');
+    grid.innerHTML = filtered.map(item => renderCard(item.exam)).join('');
 }
+
 function importData(event) {
     const file = event.target.files[0];
     if (!file) return;
@@ -323,7 +377,7 @@ function importData(event) {
             if (!Array.isArray(imported)) throw new Error();
             exams = imported;
             saveToStorage();
-            renderExams();
+            refreshView();
             showToast(`✓ Imported ${imported.length} exams.`, 'var(--green)');
         } catch {
             showToast('⚠ Invalid file.', 'var(--red)');
@@ -338,6 +392,12 @@ function renderCard(exam) {
     const cd = getCountdown(exam.date, exam.time);
     const urgency = getUrgency(cd);
     const color = exam.color || COLORS[0].value;
+    const safeName = escapeHtml(exam.name || 'Exam');
+    const safeSubject = escapeHtml(exam.subject);
+    const safeCode = escapeHtml(exam.code);
+    const safeLocation = escapeHtml(exam.location);
+    const safeNotes = escapeHtml(exam.notes);
+    const safePriority = escapeHtml(exam.priority || 'Normal');
 
     const created = new Date(exam.createdAt || exam.date);
     const examDT = new Date(`${exam.date}T${exam.time || '00:00'}`);
@@ -372,15 +432,15 @@ function renderCard(exam) {
     return `
   <div class="exam-card ${completed ? 'completed' : ''} ${!completed && urgency === 'urgent' ? 'urgent' : ''} ${!completed && urgency === 'soon' ? 'soon' : ''}" data-id="${exam.id}">
     <div class="card-top">
-      <span class="subject-badge" style="background:${color}22;color:${color}">${exam.name || 'Exam'}</span>
+      <span class="subject-badge" style="--badge-color:${color}">${safeName}</span>
       <div class="card-actions">
         <button class="card-btn" onclick="editExam('${exam.id}')" title="Edit">✎</button>
         <button class="card-btn delete" onclick="deleteExam('${exam.id}')" title="Delete">✕</button>
       </div>
     </div>
 
-    <div class="exam-name">${exam.subject}</div>
-    ${exam.code ? `<div class="exam-course">${exam.code}</div>` : ''}
+    <div class="exam-name">${safeSubject}</div>
+    ${exam.code ? `<div class="exam-course">${safeCode}</div>` : ''}
 
     <div class="countdown-block">
       <div class="countdown-label">${completed ? 'Status' : 'Time Remaining'}</div>
@@ -403,18 +463,18 @@ function renderCard(exam) {
       <div class="meta-item">
         <span class="meta-key">Priority</span>
         <span class="meta-val" style="color:${getPriorityColor(exam.priority)}">
-          <span class="priority-dot" style="background:${getPriorityColor(exam.priority)}"></span>${exam.priority || 'Normal'}
+          <span class="priority-dot" style="background:${getPriorityColor(exam.priority)}"></span>${safePriority}
         </span>
       </div>
       ${exam.location ? `
       <div class="meta-item full" style="grid-column:1/-1">
         <span class="meta-key">Location</span>
-        <span class="meta-val">${exam.location}</span>
+        <span class="meta-val">${safeLocation}</span>
       </div>` : ''}
       ${exam.notes ? `
       <div class="meta-item" style="grid-column:1/-1">
         <span class="meta-key">Notes</span>
-        <span class="meta-val" style="font-family:'Inter',sans-serif;color:var(--text2);font-size:0.8rem;line-height:1.5">${exam.notes}</span>
+        <span class="meta-val" style="color:var(--text2);font-size:0.8rem;line-height:1.5">${safeNotes}</span>
       </div>` : ''}
     </div>
 
@@ -426,7 +486,6 @@ function renderCard(exam) {
 
 function openModal(id = null) {
     editingId = id;
-    initColorGrid();
     const overlay = document.getElementById('modal-overlay');
     document.getElementById('modal-title').textContent = id ? 'Edit Exam' : 'Add Exam';
 
@@ -442,17 +501,16 @@ function openModal(id = null) {
         document.getElementById('f-priority').value = exam.priority || 'normal';
         document.getElementById('f-notes').value = exam.notes || '';
         selectedColor = exam.color || COLORS[0].value;
-        initColorGrid();
     } else {
-        ['f-name', 'f-subject', 'f-code', 'f-date', 'f-time', 'f-duration', 'f-location', 'f-notes'].forEach(id => {
-            document.getElementById(id).value = '';
+        ['f-name', 'f-subject', 'f-code', 'f-date', 'f-time', 'f-duration', 'f-location', 'f-notes'].forEach(fieldId => {
+            document.getElementById(fieldId).value = '';
         });
         document.getElementById('f-priority').value = 'normal';
         selectedColor = COLORS[0].value;
-        initColorGrid();
         document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
     }
 
+    initColorGrid();
     overlay.classList.add('open');
 }
 
@@ -502,7 +560,7 @@ function saveExam() {
 
     saveToStorage();
     closeModal();
-    renderExams();
+    refreshView();
 }
 
 function editExam(id) {
@@ -513,7 +571,7 @@ function deleteExam(id) {
     if (!confirm('Delete this exam?')) return;
     exams = exams.filter(e => e.id !== id);
     saveToStorage();
-    renderExams();
+    refreshView();
     showToast('Exam deleted.', 'var(--text2)');
 }
 
@@ -555,17 +613,19 @@ function showToast(msg, color = 'var(--text)') {
     setTimeout(() => toast.remove(), 3000);
 }
 
-setInterval(() => {
+function updateCountdowns() {
+    if (document.hidden) return;
+    const examById = new Map(exams.map(e => [e.id, e]));
+    let completedAny = false;
+
     document.querySelectorAll('.exam-card:not(.completed)').forEach(card => {
-        const id = card.dataset.id;
-        const exam = exams.find(e => e.id === id);
+        const exam = examById.get(card.dataset.id);
         if (!exam) return;
         const cd = getCountdown(exam.date, exam.time);
         const block = card.querySelector('.countdown-display');
         if (!block) return;
         if (!cd) {
-            card.classList.add('completed');
-            renderExams();
+            completedAny = true;
             return;
         }
         const nums = block.querySelectorAll('.countdown-num');
@@ -573,12 +633,15 @@ setInterval(() => {
         if (nums[1]) nums[1].textContent = String(cd.hours).padStart(2, '0');
         if (nums[2]) nums[2].textContent = String(cd.mins).padStart(2, '0');
     });
-}, 30000);
 
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeModal();
-    if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); openModal(); }
+    if (completedAny) refreshView();
+}
+
+setInterval(updateCountdowns, 30000);
+document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) updateCountdowns();
 });
+
 document.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
         if (calendarFullscreen) toggleCalendarFullscreen();
@@ -592,7 +655,8 @@ const THEMES = [
     { id: 'slate', label: 'Slate Focus' },
     { id: 'flat', label: 'Flat' },
     { id: 'arcade', label: 'Arcade' },
-    { id: 'win98', label: 'Windows 98' },
+    { id: 'winxp', label: 'Windows XP' },
+    { id: 'ssh', label: 'SSH Terminal' },
 ];
 
 function getNextTheme(currentId) {
@@ -623,18 +687,23 @@ function initTheme() {
 
     toggle.addEventListener('click', () => {
         const current = document.documentElement.getAttribute('data-theme') || 'gold';
-        applyTheme(getNextTheme(current).id);
+        const next = getNextTheme(current);
+        applyTheme(next.id);
+        showToast(`Theme: ${next.label}`, 'var(--accent)');
     });
 
     toggle.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         const current = document.documentElement.getAttribute('data-theme') || 'gold';
-        applyTheme(getPreviousTheme(current).id);
+        const prev = getPreviousTheme(current);
+        applyTheme(prev.id);
+        showToast(`Theme: ${prev.label}`, 'var(--accent)');
     });
 }
 
 function applyTheme(theme, save = true) {
-    const valid = THEMES.some(t => t.id === theme) ? theme : 'gold';
+    const normalized = theme === 'win98' ? 'winxp' : theme;
+    const valid = THEMES.some(t => t.id === normalized) ? normalized : 'gold';
     document.documentElement.setAttribute('data-theme', valid);
     const toggle = document.getElementById('theme-toggle');
     if (toggle) updateThemeToggleHint(toggle, valid);
