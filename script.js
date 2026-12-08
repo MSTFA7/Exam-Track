@@ -434,52 +434,54 @@ function renderCard(exam) {
     <div class="card-top">
       <span class="subject-badge" style="--badge-color:${color}">${safeName}</span>
       <div class="card-actions">
-        <button class="card-btn" onclick="editExam('${exam.id}')" title="Edit">✎</button>
+        <button class="card-btn edit" onclick="editExam('${exam.id}')" title="Edit">✎</button>
         <button class="card-btn delete" onclick="deleteExam('${exam.id}')" title="Delete">✕</button>
       </div>
     </div>
 
-    <div class="exam-name">${safeSubject}</div>
-    ${exam.code ? `<div class="exam-course">${safeCode}</div>` : ''}
+    <div class="card-body">
+      <div class="exam-name">${safeSubject}</div>
+      ${exam.code ? `<div class="exam-course">${safeCode}</div>` : ''}
 
-    <div class="countdown-block">
-      <div class="countdown-label">${completed ? 'Status' : 'Time Remaining'}</div>
-      ${countdownHTML}
-    </div>
+      <div class="countdown-block">
+        <div class="countdown-label">${completed ? 'Status' : 'Time Remaining'}</div>
+        ${countdownHTML}
+      </div>
 
-    <div class="card-meta">
-      <div class="meta-item">
-        <span class="meta-key">Date</span>
-        <span class="meta-val">${formatDate(exam.date, exam.time)}</span>
+      <div class="card-meta">
+        <div class="meta-item">
+          <span class="meta-key">Date</span>
+          <span class="meta-val">${formatDate(exam.date, exam.time)}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-key">Time</span>
+          <span class="meta-val">${formatTime(exam.time)}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-key">Duration</span>
+          <span class="meta-val">${formatDuration(exam.duration)}</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-key">Priority</span>
+          <span class="meta-val" style="color:${getPriorityColor(exam.priority)}">
+            <span class="priority-dot" style="background:${getPriorityColor(exam.priority)}"></span>${safePriority}
+          </span>
+        </div>
+        ${exam.location ? `
+        <div class="meta-item full" style="grid-column:1/-1">
+          <span class="meta-key">Location</span>
+          <span class="meta-val">${safeLocation}</span>
+        </div>` : ''}
+        ${exam.notes ? `
+        <div class="meta-item" style="grid-column:1/-1">
+          <span class="meta-key">Notes</span>
+          <span class="meta-val" style="color:var(--text2);font-size:0.8rem;line-height:1.5">${safeNotes}</span>
+        </div>` : ''}
       </div>
-      <div class="meta-item">
-        <span class="meta-key">Time</span>
-        <span class="meta-val">${formatTime(exam.time)}</span>
-      </div>
-      <div class="meta-item">
-        <span class="meta-key">Duration</span>
-        <span class="meta-val">${formatDuration(exam.duration)}</span>
-      </div>
-      <div class="meta-item">
-        <span class="meta-key">Priority</span>
-        <span class="meta-val" style="color:${getPriorityColor(exam.priority)}">
-          <span class="priority-dot" style="background:${getPriorityColor(exam.priority)}"></span>${safePriority}
-        </span>
-      </div>
-      ${exam.location ? `
-      <div class="meta-item full" style="grid-column:1/-1">
-        <span class="meta-key">Location</span>
-        <span class="meta-val">${safeLocation}</span>
-      </div>` : ''}
-      ${exam.notes ? `
-      <div class="meta-item" style="grid-column:1/-1">
-        <span class="meta-key">Notes</span>
-        <span class="meta-val" style="color:var(--text2);font-size:0.8rem;line-height:1.5">${safeNotes}</span>
-      </div>` : ''}
-    </div>
 
-    <div class="progress-bar">
-      <div class="progress-fill" style="width:${progress}%;background:${progressColor}"></div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width:${progress}%;background:${progressColor}"></div>
+      </div>
     </div>
   </div>`;
 }
@@ -651,63 +653,33 @@ document.addEventListener('keydown', e => {
 });
 
 const THEMES = [
-    { id: 'gold', label: 'Gold Glass' },
-    { id: 'slate', label: 'Slate Focus' },
     { id: 'flat', label: 'Flat' },
     { id: 'arcade', label: 'Arcade' },
     { id: 'winxp', label: 'Windows XP' },
     { id: 'ssh', label: 'SSH Terminal' },
 ];
 
-function getNextTheme(currentId) {
-    const index = THEMES.findIndex(t => t.id === currentId);
-    const nextIndex = index === -1 ? 0 : (index + 1) % THEMES.length;
-    return THEMES[nextIndex];
-}
-
-function getPreviousTheme(currentId) {
-    const index = THEMES.findIndex(t => t.id === currentId);
-    const prevIndex = index === -1 ? 0 : (index - 1 + THEMES.length) % THEMES.length;
-    return THEMES[prevIndex];
-}
-
-function updateThemeToggleHint(toggle, currentId) {
-    const next = getNextTheme(currentId);
-    const prev = getPreviousTheme(currentId);
-    const hint = `Left-click: ${next.label} · Right-click: ${prev.label}`;
-    toggle.title = hint;
-    toggle.setAttribute('aria-label', hint);
-}
-
 function initTheme() {
-    const saved = localStorage.getItem('examtrack_theme') || 'gold';
+    const saved = localStorage.getItem('examtrack_theme') || 'flat';
     applyTheme(saved, false);
-    const toggle = document.getElementById('theme-toggle');
-    if (!toggle) return;
+    const select = document.getElementById('theme-select');
+    if (!select) return;
 
-    toggle.addEventListener('click', () => {
-        const current = document.documentElement.getAttribute('data-theme') || 'gold';
-        const next = getNextTheme(current);
-        applyTheme(next.id);
-        showToast(`Theme: ${next.label}`, 'var(--accent)');
-    });
-
-    toggle.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        const current = document.documentElement.getAttribute('data-theme') || 'gold';
-        const prev = getPreviousTheme(current);
-        applyTheme(prev.id);
-        showToast(`Theme: ${prev.label}`, 'var(--accent)');
+    select.addEventListener('change', () => {
+        const chosen = applyTheme(select.value);
+        const themeObj = THEMES.find(t => t.id === chosen);
+        if (themeObj) showToast(`Theme: ${themeObj.label}`, 'var(--accent)');
     });
 }
 
 function applyTheme(theme, save = true) {
     const normalized = theme === 'win98' ? 'winxp' : theme;
-    const valid = THEMES.some(t => t.id === normalized) ? normalized : 'gold';
+    const valid = THEMES.some(t => t.id === normalized) ? normalized : 'flat';
     document.documentElement.setAttribute('data-theme', valid);
-    const toggle = document.getElementById('theme-toggle');
-    if (toggle) updateThemeToggleHint(toggle, valid);
+    const select = document.getElementById('theme-select');
+    if (select) select.value = valid;
     if (save) localStorage.setItem('examtrack_theme', valid);
+    return valid;
 }
 
 initTheme();
